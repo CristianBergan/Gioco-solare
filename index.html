@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Orbita Planetaria</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<script src="https://cdn.jsdelivr.net/npm/phaser@3/dist/phaser.min.js"></script>
+<style>
+  body {
+    margin: 0;
+    background: black;
+    overflow: hidden;
+    touch-action: none;
+  }
+</style>
+</head>
+<body>
+
+<script>
+const config = {
+  type: Phaser.AUTO,
+  width: window.innerWidth,
+  height: window.innerHeight,
+  backgroundColor: '#05051a',
+  scene: { create, update }
+};
+
+new Phaser.Game(config);
+
+let sun;
+let planets = [];
+let absorbed = 0;
+let draggingPlanet = null;
+let dragStart = null;
+
+const SUN_RADIUS = 30;
+const G = 120;
+
+function create() {
+  const cx = this.scale.width / 2;
+  const cy = this.scale.height / 2;
+
+  sun = this.add.circle(cx, cy, SUN_RADIUS, 0xffcc00);
+
+  this.input.on('pointerdown', p => {
+    draggingPlanet = this.add.circle(p.x, p.y, 6, 0xffffff);
+    dragStart = new Phaser.Math.Vector2(p.x, p.y);
+  });
+
+  this.input.on('pointerup', p => {
+    if (!draggingPlanet) return;
+
+    const dragEnd = new Phaser.Math.Vector2(p.x, p.y);
+    const velocity = dragStart.clone()
+      .subtract(dragEnd)
+      .scale(0.04);
+
+    planets.push({
+      sprite: draggingPlanet,
+      vel: velocity
+    });
+
+    draggingPlanet = null;
+  });
+}
+
+function update() {
+  planets = planets.filter(p => {
+    const dx = sun.x - p.sprite.x;
+    const dy = sun.y - p.sprite.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+
+    if (dist < SUN_RADIUS) {
+      absorbed++;
+      p.sprite.destroy();
+      updateSunColor();
+      return false;
+    }
+
+    const force = G / (dist * dist);
+    p.vel.x += (dx / dist) * force * 0.016;
+    p.vel.y += (dy / dist) * force * 0.016;
+
+    p.sprite.x += p.vel.x;
+    p.sprite.y += p.vel.y;
+
+    return true;
+  });
+
+  if (absorbed >= 100) blackHoleReset();
+}
+
+function updateSunColor() {
+  if (absorbed < 30) sun.fillColor = 0xffcc00;
+  else if (absorbed < 60) sun.fillColor = 0xff8800;
+  else if (absorbed < 100) sun.fillColor = 0xff0000;
+}
+
+function blackHoleReset() {
+  sun.fillColor = 0x000000;
+
+  planets.forEach(p => p.sprite.destroy());
+  planets = [];
+
+  setTimeout(() => {
+    absorbed = 0;
+    sun.fillColor = 0xffcc00;
+  }, 800);
+}
+</script>
+
+</body>
+</html>
